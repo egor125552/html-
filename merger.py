@@ -16,6 +16,7 @@ from anchor_matching import anchor_match
 from page_validation import page_discrepancy
 from manual_review import load_manual, apply_manual
 from full_site_overrides import load_site_matches, verified_page_match
+from external_verified_overrides import load_external_matches, verified_external_match
 from sitemap_matching import SitemapMatcher
 from matching_engine import build_product as create_catalog_product
 from spreadsheet_io import read_first_sheet, update_xlsx
@@ -92,7 +93,9 @@ def run(source: str = DEFAULT_INPUT, catalogs: list[str] | None = None,
     cached_images=load_sitemap_cache()
     manual_reviews=load_manual()
     full_site_matches=load_site_matches()
+    external_matches=load_external_matches()
     full_site_added=0
+    external_added=0
     checked_rows=Counter()
     new_cache=[]
     print(f"Готово к поиску: {len(matcher.catalog)} товаров каталога")
@@ -151,6 +154,13 @@ def run(source: str = DEFAULT_INPUT, catalogs: list[str] | None = None,
                 result,manual_status,manual_comment=recovered
                 image_source="Garfield: полная карта сайта, визуальная проверка"
                 full_site_added+=1
+        if not result.product:
+            ext_rec=verified_external_match(row.row,name,
+                                            manual_reviews.get(row.row),
+                                            external_matches)
+            if ext_rec:
+                result,manual_status,manual_comment,image_source=ext_rec
+                external_added+=1
         if image_source=="Официальный сайт Garfield" and result.product:
             new_cache.append({"Строка Excel":row.row,
                               "Товар из ведомости":name,
@@ -230,6 +240,7 @@ def run(source: str = DEFAULT_INPUT, catalogs: list[str] | None = None,
         summary.write(f"Из официальной карты сайта Garfield: {len(new_cache)}\n")
         summary.write(f"Несовпадения по страницам магазина (фото исключены): {len(discrepancies)}\n")
         summary.write(f"Дополнительно найдено и визуально сверено по полной карте сайта: {full_site_added}\n")
+        summary.write(f"Дополнительно найдено и визуально сверено во внешних каталогах (ZooBazar/Petshop): {external_added}\n")
         summary.write(f"Ручных проверок фотографий в журнале: {len(manual_reviews)}\n")
         summary.write(f"Результатов ручной проверки, применённых к текущему файлу: {sum(checked_rows.values())}\n")
         for decision,count in sorted(checked_rows.items()):

@@ -6,6 +6,7 @@ from anchor_matching import anchor_match
 from page_validation import page_discrepancy
 from manual_review import apply_manual
 from full_site_overrides import verified_page_match
+from external_verified_overrides import verified_external_match
 from sitemap_matching import canonical_title, latin, SitemapMatcher, image_url
 from spreadsheet_io import read_first_sheet, update_xlsx
 from tempfile import TemporaryDirectory
@@ -357,6 +358,31 @@ xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
                       "Товар из каталога":"Паштет","Оценка":"0.9",
                       "Основание ручной проверки":"Снимок"}}
         self.assertIsNone(verified_page_match(3,source.name,source,None,candidate))
+
+    def test_external_verified_accepts_zoobazar_and_blocks_untrusted(self):
+        cache={
+            824:{"Товар из ведомости":"Бравекто 1000 мг (20-40 кг) 1 табл",
+                 "Товар из каталога":"Таблетка Bravecto 20-40 кг",
+                 "Источник":"ZooBazar.by",
+                 "URL фотографии":"https://zoobazar.by/upload/iblock/test/detail_picture.jpg",
+                 "URL товара":"https://zoobazar.by/catalog/sobaki/bravecto/",
+                 "Оценка":"0.97","Вес на фото":"Да",
+                 "Основание ручной проверки":"На коробке чётко указано 1000 мг, 20-40 кг"},
+            825:{"Товар из ведомости":"Тест",
+                 "Товар из каталога":"Тест",
+                 "Источник":"Evil",
+                 "URL фотографии":"https://evil.example/a.jpg",
+                 "URL товара":"https://evil.example/p",
+                 "Оценка":"0.9","Вес на фото":"Нет",
+                 "Основание ручной проверки":"Проверка"},
+        }
+        rec=verified_external_match(824,"Бравекто 1000 мг (20-40 кг) 1 табл",None,cache)
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec[1],"Совпадает")
+        self.assertEqual(rec[3],"ZooBazar.by: визуальная проверка")
+        self.assertIsNone(verified_external_match(825,"Тест",None,cache))
+        earlier={"Решение":"Ошибка","URL фотографии":"https://zoobazar.by/upload/iblock/test/detail_picture.jpg"}
+        self.assertIsNone(verified_external_match(824,"Бравекто 1000 мг (20-40 кг) 1 табл",earlier,cache))
 
     def test_normalization_is_deterministic(self):
         self.assertEqual(normalize("ГРО 5938; Д/кош."),normalize("ГРО 5938; Д/кош."))
